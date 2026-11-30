@@ -1,0 +1,15 @@
+joblib
+lxml
+matchms
+matplotlib
+molmass
+mplcursors
+ms_entropy
+networkx
+numpy
+pandas
+rdkit
+scikit-learn
+scipy
+statsmodels
+venn
