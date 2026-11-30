@@ -12,6 +12,7 @@ import numpy as np
 from PublicScripts.Lipids.LipidOutlierAnalysis import dataset_split_rf_data, random_forest, plot_rf_results, \
     prep_for_rf, plsr, random_split_rf_data, apply_rf_prediction, get_isotope_ratio
 from PublicScripts.Lipids.LipidFunctions import smiles_analysis
+from PublicScripts.DDALipidomics.DDA_Matching import MATCHED_NAME
 import joblib
 
 mpl.use("WxAgg")
@@ -23,6 +24,8 @@ os.chdir(topdir)
 
 filepath = r"Combined_DDA_OutlierAnalysis.xlsx"
 df = pd.read_excel(filepath)
+if MATCHED_NAME not in df:
+    raise ValueError("Rerun 5_DDA_FP_Analysis.py with the updated fragment-validation workbook.")
 
 # df = get_isotope_ratio(df)
 print("Columns in df:")

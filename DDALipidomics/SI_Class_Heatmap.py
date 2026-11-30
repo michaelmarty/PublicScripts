@@ -2,7 +2,7 @@
 
 Classes use Figure 4's grouping of related Ontology subclasses. Accepted
 IDs are selected using Overall Match Status. Following Figure 4, each distinct
-grouped class / Metabolite name before '|' counts once per dataset, across duplicate
+grouped class / matched lipid name counts once per dataset, across duplicate
 features, adducts, and polarities. Summed annotations are included: this analysis
 requires no chain information. Counts describe identifications, not intensity.
 
@@ -26,7 +26,7 @@ from matplotlib.ticker import MaxNLocator, PercentFormatter
 import numpy as np
 import pandas as pd
 
-from Figure3 import simplify_lipid_class
+from Figure3 import analysis_lipid_names, simplify_lipid_class
 
 
 INPUT_FILE = Path(r"Z:\Group Share\Annika\Stellar\Untargeted DDA\Final Results\DDA Pipeline\Combined_Fragment_Assignment_Colored.xlsx")
@@ -60,7 +60,7 @@ def prepare_lipids(source, datasets, all_ids=False):
     eligible = source["Dataset"].notna() & source["Ontology"].ne("")
     if not all_ids:
         eligible &= source["Overall Match Status"].isin([True, "TRUE", "True", "true", 1, "1"])
-    source["Lipid Match Key"] = source["Metabolite name"].str.split("|", n=1).str[0].str.strip()
+    source["Lipid Match Key"] = analysis_lipid_names(source, allow_raw=all_ids)
     eligible &= source["Lipid Match Key"].ne("")
     lipids = source.loc[eligible].copy()
     lipids["Lipid Class"] = lipids["Ontology"].apply(simplify_lipid_class)

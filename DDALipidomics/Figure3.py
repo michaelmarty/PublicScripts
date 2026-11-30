@@ -13,6 +13,8 @@ from matplotlib.ticker import PercentFormatter
 # Make the checkout's PublicScripts package available when run directly.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from PublicScripts.DDALipidomics.DDA_Matching import analysis_lipid_names
+
 
 plt.rcParams.update(
     {
@@ -127,14 +129,7 @@ def prepare_coverage(frame):
         & df["Overall Match Status"].isin(true_values)
     ].copy()
 
-    # Use sum-composition names so coverage is comparable with Figures 1 and 2.
-    confirmed_df["Lipid Name"] = (
-        confirmed_df["Metabolite name"]
-        .astype(str)
-        .str.split("|", n=1)
-        .str[0]
-        .str.strip()
-    )
+    confirmed_df["Lipid Name"] = analysis_lipid_names(confirmed_df)
     confirmed_df["Lipid Class"] = confirmed_df["Ontology"].apply(
         simplify_lipid_class
     )
@@ -227,9 +222,7 @@ def prepare_overlap(source):
         frame["Dataset"].isin(datasets)
         & frame["Overall Match Status"].isin([True, "TRUE", "True", "true", 1, "1"])
     ].copy()
-    frame["Metabolite name"] = (
-        frame["Metabolite name"].astype(str).str.split("|", n=1).str[0].str.strip()
-    )
+    frame["Metabolite name"] = analysis_lipid_names(frame)
     frame = frame.drop_duplicates(["Dataset", "Ontology", "Metabolite name"])
     frame["Dataset"] = frame["Dataset"].replace(DATASET_LABELS)
     frame = frame.drop_duplicates(["Dataset", "Metabolite name"]).copy()

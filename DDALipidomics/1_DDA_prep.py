@@ -5,6 +5,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import os
+from PublicScripts.DDALipidomics.DDA_Matching import SM_CLASSES, exclude_curated_lipids, sm_sum_composition
 from PublicScripts.Lipids.LipidFunctions import *
 
 topdir = r"Z:\Group Share\Shivam\DDA"
@@ -13,10 +14,23 @@ os.chdir(topdir)
 
 datasets = ["ITIT", "OTIT", "OTOT", "Stellar", "Stellarboth"]
 
+
+def prepare_annotations(frame):
+    frame = exclude_curated_lipids(frame)
+    names = frame["Metabolite name"]
+    sm = frame["Ontology"].str.strip().str.upper().isin(SM_CLASSES)
+    frame = frame.loc[~(sm & names.str.contains(r"\(d7\)", na=False))].copy()
+    frame["Metabolite name"] = sm_sum_composition(frame, frame["Metabolite name"])
+    return frame
+
+
 dfs = []
 # Data sets
 for d in datasets:
-    mergeddf, posdf, negdf = cleanup_and_merge_msdial(f"{d}_pos.csv", f"{d}_neg.csv", f"{d}_pos.xml", f"{d}_neg.xml", rttol=0.2)
+    mergeddf, posdf, negdf = cleanup_and_merge_msdial(
+        f"{d}_pos.csv", f"{d}_neg.csv", f"{d}_pos.xml", f"{d}_neg.xml",
+        rttol=0.2, prepare_annotations=prepare_annotations,
+    )
     # Write out merged dataframes for reference
     # mergeddf.to_csv(f"{d}_Merged.csv", index=False)
     mergeddf["Dataset"] = d
@@ -27,7 +41,6 @@ combineddf = pd.concat(dfs)
 # Sort by class, then by name
 combineddf = combineddf.sort_values(by=["Ontology", "Metabolite name"])
 
-# Drop any with (d7) in name
 combineddf = combineddf[~combineddf["Metabolite name"].str.contains(r"\(d7\)", na=False)]
 
 # Drop any where the class has less than 2 total entries across all datasets, to focus on more common classes

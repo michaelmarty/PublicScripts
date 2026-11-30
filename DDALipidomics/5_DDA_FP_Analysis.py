@@ -7,7 +7,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import os
 import pandas as pd
 import PublicScripts.Lipids.LipidOutlierAnalysis as ot
-from PublicScripts.Lipids.LipidFunctions import (smiles_analysis, class_network_analysis)
+from PublicScripts.DDALipidomics.DDA_Matching import SM_CLASSES, analysis_lipid_names
+from PublicScripts.Lipids.LipidFunctions import class_network_analysis, smiles_analysis
 
 
 topdir = r"Z:\Group Share\Annika\Stellar\Untargeted DDA\Final Results\DDA Pipeline"
@@ -18,6 +19,10 @@ df = pd.read_excel(filepath)
 
 # Keep only rows labeled True
 df = df[df["Overall Match Status"] == True].copy()
+sm = df["Ontology"].str.strip().str.upper().isin(SM_CLASSES)
+df.loc[sm, "Metabolite name"] = analysis_lipid_names(df).loc[sm]
+df.loc[sm, ["Tails", "T1", "T2", "T3", "T4"]] = ""
+df.loc[sm, ["SMILES", "INCHIKEY"]] = float("nan")
 
 df = smiles_analysis(df)
 
@@ -50,6 +55,7 @@ else:
         posdf,
         negdf,
         tol=0.3,
+        rttol=0,  # Stage 1 already handled polarity matching within each dataset.
         contribs=False,
         add_all_cols_heads=True,
         add_all_cols_tails=False,

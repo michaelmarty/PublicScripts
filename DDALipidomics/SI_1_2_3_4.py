@@ -3,8 +3,8 @@
 SI 1 and 2 show raw positive and negative MS-DIAL CSV rows, respectively, from
 the five manuscript datasets. SI 3 and 4 show positive and negative IDs from
 Combined_Fragment_Assignment_Colored.xlsx accepted by Overall Match Status,
-excluding provisional entries. No validation or annotation filtering is applied
-to the raw CSVs; only rows with unusable RT or m/z are excluded.
+excluding provisional entries. The raw panels omit the curated cardiolipin
+exclusion and rows with unusable RT or m/z.
 Each plotted point is one input row: names are not deduplicated. Class families
 and colors follow LipidFunctions; unrecognized classes are displayed as Other.
 
@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from PublicScripts.DDALipidomics.DDA_Matching import exclude_curated_lipids
 from PublicScripts.Lipids.LipidFunctions import class_color_map, hg_simplifier
 
 
@@ -87,7 +88,7 @@ def load_raw_lipids(directory):
     frames = []
     for dataset in DATASETS:
         for suffix, polarity in [("pos", "positive"), ("neg", "negative")]:
-            frame = pd.read_csv(directory / f"{dataset}_{suffix}.csv")
+            frame = exclude_curated_lipids(pd.read_csv(directory / f"{dataset}_{suffix}.csv"))
             frame["Dataset"] = dataset
             frame["Polarity"] = polarity
             frames.append(frame)

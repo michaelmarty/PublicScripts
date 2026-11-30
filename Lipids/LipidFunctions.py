@@ -912,7 +912,7 @@ def msdial_to_transitionlist(df, cutoff=0, spectrumkey="Ref Spec", rtwindow=4, r
 
     return proddf
 
-def cleanup_and_merge_msdial(posfile, negfile, posxml, negxml, rttol=0.2):
+def cleanup_and_merge_msdial(posfile, negfile, posxml, negxml, rttol=0.2, *, prepare_annotations=None):
     # Load the data
     negdf = pd.read_csv(negfile)
     posdf = pd.read_csv(posfile)
@@ -928,6 +928,10 @@ def cleanup_and_merge_msdial(posfile, negfile, posxml, negxml, rttol=0.2):
     # Add reference spectra to the dataframes
     negdf = add_ref_from_xml(negdf, refnegdf)
     posdf = add_ref_from_xml(posdf, refposdf)
+
+    if prepare_annotations is not None:
+        posdf = prepare_annotations(posdf)
+        negdf = prepare_annotations(negdf)
 
     # Merge positive and negative dataframes
     posdf, negdf = merge_pos_neg(posdf, negdf, rttol)
@@ -2441,6 +2445,8 @@ def derplicate_il(df, mztol=0.2, rttol=1.0):
                 continue
             other = df.loc[j]
 
+            if other["m/z"] - row["m/z"] > mztol:
+                break
             mz_close = abs(row["m/z"] - other["m/z"]) <= mztol
 
             same_charge = row["Polarity"] == other["Polarity"]

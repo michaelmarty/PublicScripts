@@ -1,10 +1,10 @@
-"""Plot CL (panel A, left) and TG (panel B, right), with five dataset networks each.
+"""Plot CL (panel A, left) and EtherPC (panel B, right), with five dataset networks each.
 
 Reuse SI 5-6's scoring, eligibility rules, and per-lipid normalized colors.
 Build networks from accepted, non-provisional spectra only, before calculating
-strength. Defaults: CL [M-H]- and TG [M+Na]+ across all
-five datasets. Save one PNG (600 dpi) and PDF directly beside the input in the DDA Pipeline folder.
-The 6.5 x 6.75-inch figure fits a page with Arial text at its final print size.
+strength. Defaults: CL [M-H]- and EtherPC [M+H]+ across all five datasets.
+Save a PNG (600 dpi) and PDF in the Final Figures folder beside the input.
+The 6.5 x 6-inch figure fits a page with Arial text at its final print size.
 Use --input, --output-dir, --datasets, or --no-show as needed.
 """
 
@@ -23,7 +23,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import networkx as nx
 from PublicScripts.Lipids.LipidFunctions import network_plot
-from Figure3 import datasets as DATASETS
+from Figure3 import analysis_lipid_names, datasets as DATASETS
 from SI_8_9 import (INPUT_FILE, MIN_LIPIDS, NORMALIZED, NETWORK_GROUPS,
                     recompute_adduct_networks, prepare_strength, comparable_points)
 
@@ -34,7 +34,7 @@ DATASET_DISPLAY_NAMES = {'OTOT': 'OT/OT', 'OTIT': 'OT/IT', 'ITIT': 'IT/IT', 'Ste
 
 PANELS = [("CL", "[M-H]-"), ("EtherPC", "[M+H]+")]
 OUTPUT_BASENAME = "Figure4"
-FIGURE_SIZE = (6.5, 6.75)
+FIGURE_SIZE = (6.5, 6)
 
 plt.rcParams.update({
     "font.family": "Arial", "font.size": 8,
@@ -47,6 +47,7 @@ def prepare_network_context(source, confirmed_only=CONFIRMED_ONLY):
     graphs = {}
     scored, _ = recompute_adduct_networks(source, graph_store=graphs, accepted_only=confirmed_only)
     points = prepare_strength(scored, all_ids=not confirmed_only, allow_empty=True)
+    scored["Lipid ID"] = scored["Ontology"].str.casefold() + "|" + analysis_lipid_names(scored).str.casefold()
     scored["Accepted"] = scored["Overall Match Status"].isin([True, "TRUE", "True", "true", 1, "1"])
     scored["Known Status"] = scored["Accepted"] | scored["Overall Match Status"].isin(
         [False, "FALSE", "False", "false", 0, "0"])
@@ -82,7 +83,7 @@ def build_class_networks(frame, lipid_class, datasets, confirmed_only=CONFIRMED_
                     row = scored.loc[attrs["Input Row"]]
                     accepted = row["Accepted"]
                     provisional = str(row.get("Validation Status", "")).strip().casefold() == "provisional"
-                    identity = row["Ontology"].casefold() + "|" + row["Metabolite name"].split("|", 1)[0].strip().casefold()
+                    identity = row["Lipid ID"]
                     if provisional or not row["Known Status"] or (confirmed_only and not accepted):
                         continue
                     if identity not in by_identity.index:
@@ -109,7 +110,7 @@ def build_class_networks(frame, lipid_class, datasets, confirmed_only=CONFIRMED_
 
 
 def plot_cl_tg(frame, datasets=DATASETS, output_dir=None):
-    """Draw CL/TG panels using accepted-only feature graphs and SI 5-6 colors."""
+    """Draw CL and EtherPC panels using accepted-only feature graphs and SI 5-6 colors."""
     if not datasets:
         raise ValueError("Select at least one dataset.")
     context = prepare_network_context(frame, confirmed_only=True)
@@ -122,15 +123,15 @@ def plot_cl_tg(frame, datasets=DATASETS, output_dir=None):
         prepared.append(groups[0])
 
     fig = plt.figure(figsize=FIGURE_SIZE)
-    outer = fig.add_gridspec(1, 2, left=0.035, right=0.98, bottom=0.16,
-                             top=0.99, wspace=0.14)
+    outer = fig.add_gridspec(1, 2, left=0.035, right=0.98, bottom=0.15,
+                             top=0.99, wspace=0.10)
     norm = mpl.colors.Normalize(vmin=0, vmax=1)
     for panel, ((lipid_class, adduct), (polarity, graphs)) in enumerate(zip(PANELS, prepared)):
-        inner = outer[panel].subgridspec(2, 1, height_ratios=[0.08, 1], hspace=0.22)
+        inner = outer[panel].subgridspec(2, 1, height_ratios=[0.08, 1], hspace=0.17)
         header = fig.add_subplot(inner[0, 0])
         columns = min(2, len(datasets))
         rows = (len(datasets) + columns - 1) // columns
-        network_grid = inner[1, 0].subgridspec(rows, columns * 2, hspace=0.65, wspace=0.25)
+        network_grid = inner[1, 0].subgridspec(rows, columns * 2, hspace=0.43, wspace=0.12)
         header.set_axis_off()
         header.text(0, 0.5, chr(65 + panel), fontsize=12, fontweight="bold", va="center")
         header.text(0.55, 0.5, f"{lipid_class} | {adduct}",
@@ -143,8 +144,8 @@ def plot_cl_tg(frame, datasets=DATASETS, output_dir=None):
             ax.set_title(DATASET_DISPLAY_NAMES.get(dataset, dataset),
                          fontsize=9, fontweight="bold", pad=23)
             ax.text(0.5, 1.02,
-                    f"{graph.graph['Eligible Lipids']} lipids / {graph.number_of_nodes()} spectra\n"
-                    f"{graph.number_of_edges():,} links",
+                    f"{graph.graph['Eligible Lipids']} Lipids / {graph.number_of_nodes()} Spectra\n"
+                    f"{graph.number_of_edges():,} Links",
                     fontsize=7, ha="center", va="bottom", transform=ax.transAxes)
             values = np.array([attrs[NORMALIZED] for _, attrs in graph.nodes(data=True)])
             for collection in ax.collections:
@@ -165,9 +166,9 @@ def plot_cl_tg(frame, datasets=DATASETS, output_dir=None):
             ax.set_axis_off()
 
     colorbar = fig.colorbar(mpl.cm.ScalarMappable(norm=norm, cmap="viridis"),
-                            cax=fig.add_axes([0.15, 0.075, 0.70, 0.022]),
+                            cax=fig.add_axes([0.15, 0.095, 0.70, 0.022]),
                             orientation="horizontal")
-    colorbar.set_label("Within-dataset normalized class strength", fontsize=9, labelpad=5)
+    colorbar.set_label("Within-Dataset Normalized Class Strength", fontsize=9, labelpad=5)
     colorbar.ax.tick_params(labelsize=8, length=3)
     colorbar.outline.set_linewidth(0.5)
     if output_dir is not None:

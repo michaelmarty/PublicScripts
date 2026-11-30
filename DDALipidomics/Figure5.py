@@ -5,7 +5,8 @@ and chain composition counts once per dataset across features/adducts/polarities
 Each tail has a 100% stacked horizontal bar: segments show the fraction of
 tail copies in unique lipids found in exactly 1, 2, 3, 4, or 5 datasets.
 A lipid containing two copies of a tail counts twice in that tail's bar.
-Coverage uses resolved chain compositions so tail identities remain meaningful.
+Coverage uses resolved chain compositions, including closest-RT chain
+annotations transferred by the corrected-RT rule in LipidChecker.
 
 Show tails reaching 1% of all annotated tail copies
 in at least one selected dataset, ordered by carbon number and double-bond
@@ -34,8 +35,13 @@ from matplotlib.ticker import PercentFormatter
 import numpy as np
 import pandas as pd
 
+if __package__:
+    from .Figure3 import analysis_lipid_names, topdir
+else:
+    from Figure3 import analysis_lipid_names, topdir
 
-TOPDIR = Path(r"Z:\Group Share\Annika\Stellar\Untargeted DDA\Final Results\DDA Pipeline")
+
+TOPDIR = Path(topdir)
 DATASETS = ["OTOT", "OTIT", "ITIT", "Stellar", "Stellarboth"]
 DATASET_LABELS = {
     "OTOT": "OT/OT", "OTIT": "OT/IT", "ITIT": "IT/IT",
@@ -134,11 +140,13 @@ def prepare_lipids(input_path, datasets, all_ids=False):
     if source.empty:
         raise ValueError("No eligible IDs in the selected datasets.")
     audit = source[["Dataset", "Ontology", "Metabolite name"]].copy()
-    parsed = [parse_lipid_tails(row["Metabolite name"], row["Ontology"]) for _, row in source.iterrows()]
+    audit["Matched lipid name"] = analysis_lipid_names(source, allow_raw=all_ids)
+    parsed = [parse_lipid_tails(name, lipid_class) for name, lipid_class in
+              zip(audit["Matched lipid name"], audit["Ontology"])]
     audit["Detailed class"] = [item[0] for item in parsed]
     audit["Chains"] = [item[1] for item in parsed]
     audit["Exclusion reason"] = [item[2] for item in parsed]
-    audit["Species"] = audit["Detailed class"] + " " + audit["Chains"].map("_".join)
+    audit["Species"] = audit["Matched lipid name"]
     resolved = audit["Exclusion reason"].eq("")
     duplicate_indices = audit.loc[resolved].loc[
         audit.loc[resolved].duplicated(["Dataset", "Ontology", "Species"])

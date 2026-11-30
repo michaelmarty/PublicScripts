@@ -1,6 +1,13 @@
 import pandas as pd
 import os
 from io import StringIO
+
+if __name__ == "__main__" and not __package__:
+    from pathlib import Path
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 from PublicScripts.Lipids.LipidFragPrediction import *
 from PublicScripts.Lipids.MatchPlotting import *
 from PublicScripts.Lipids.LipidFunctions import parse_spec_string, fix_adduct, match_frag_to_spec, set_tails, \
@@ -551,8 +558,10 @@ def print_check_results(df):
           (len(df[df["Overall Match Status"] == True]) / len(df)) * 100, "%)")
 
 
-if __name__ == "__main__":
-    filepath = r"Z:\Group Share\Annika\Stellar\Untargeted DDA\Final Results\DDA Pipeline\Combined_DDA_Full.xlsx"
+def main(match_lipids=None, filepath=None):
+    """Validate lipid fragments and optionally match lipids before export."""
+    if filepath is None:
+        filepath = r"Z:\Group Share\Annika\Stellar\Untargeted DDA\Final Results\DDA Pipeline\Combined_DDA_Full.xlsx"
 
     os.chdir(os.path.dirname(filepath))
     df = pd.read_excel(filepath)
@@ -666,5 +675,11 @@ if __name__ == "__main__":
     # Filter to Ontology == TG
     # df = df[df["Ontology"] == "DG"]
 
+    if match_lipids is not None:
+        df = match_lipids(df)
     write_colored_excel(df, "Overall Match Status", "Combined_Fragment_Assignment_Colored.xlsx",
                         color_map={True: "lightgreen", False: "lightcoral", "Provisional": "lightyellow"})
+
+
+if __name__ == "__main__":
+    main()

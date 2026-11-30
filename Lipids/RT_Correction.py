@@ -212,9 +212,15 @@ def find_lib_file(df, col="Comment"):
     return poslibname, neglibname
 
 
-def correct_dataset_rts(df, rtcol, ref_dataset="Stellar", namecol="Metabolite name", adductcol="Adduct type", plot=True):
+def correct_dataset_rts(df, rtcol, ref_dataset="Stellar", namecol="Metabolite name", adductcol="Adduct type", plot=True,
+                        *, exclude_landmark_classes=()):
     df = df.copy()
-    refdf = df[df["Dataset"] == ref_dataset]
+    landmarks = df
+    if exclude_landmark_classes:
+        landmarks = df.loc[~df["Ontology"].str.strip().str.casefold().isin(
+            cls.casefold() for cls in exclude_landmark_classes
+        )]
+    refdf = landmarks[landmarks["Dataset"] == ref_dataset]
 
     if plot:
         # Plot 1-1 RT line for comparison
@@ -228,7 +234,7 @@ def correct_dataset_rts(df, rtcol, ref_dataset="Stellar", namecol="Metabolite na
         if dataset == ref_dataset:
             continue
         # Get subset of data for this dataset
-        subset = df[df["Dataset"] == dataset]
+        subset = landmarks[landmarks["Dataset"] == dataset]
 
         xmatch = []
         ymatch = []

@@ -18,10 +18,7 @@ class TestLPERules(unittest.TestCase):
         cls.checker = staticmethod(loader.checker)
         path = Path(__file__).resolve().parents[1] / "LipidChecker.py"
         tree = ast.parse(path.read_text(encoding="utf-8-sig"))
-        main = next(n for n in tree.body if isinstance(n, ast.If)
-                    and isinstance(n.test, ast.Compare)
-                    and isinstance(n.test.left, ast.Name)
-                    and n.test.left.id == "__name__")
+        main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")
         start = next(i for i, n in enumerate(main.body)
                      if isinstance(n, ast.Assign)
                      and any(isinstance(t, ast.Name) and t.id == "clean_adduct"

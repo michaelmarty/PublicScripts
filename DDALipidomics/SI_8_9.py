@@ -29,15 +29,14 @@ all-zero dataset groups exclude the entire panel. Exactly 10 qualifies. Override
 threshold with --min-lipids (>=2).
 All eligible lipid identities contribute; no shared-lipid requirement.
 
-For each retained class/adduct/polarity, calculate instrument means directly, with
-CR1 covariance clustered by lipid identity. Test all ten planned pairwise mean
-contrasts using two-sided Student t, G-1 degrees of freedom (G lipid clusters).
+For each retained class/adduct/polarity, compare instrument means across all ten
+planned pairs using two-sided Welch t-tests.
 Holm-adjust all planned comparisons across retained panels and both polarities,
-separately per population, including unavailable comparisons as p=1. Export
-pointwise 95% CIs. Significant pairs have brackets and adjusted-p stars.
+separately per population, including unavailable comparisons as p=1.
+Significant pairs have brackets and adjusted-p stars.
 Tests concern means; boxes show medians/IQRs with 1.5-IQR whiskers and all points.
-P-values remain exploratory: clustering does not remove dependencies between
-different lipids induced by the network or establish instrument-run replication.
+P-values are exploratory because lipids can recur across analyzers and shared
+networks induce dependence among scores.
 
 Default: export accepted IDs only, up to twenty panels in four columns
 per figure, PNG (600 dpi) and PDF. Figures are 6.5 inches wide and at most
@@ -65,11 +64,10 @@ from matplotlib.colors import to_rgba
 from matplotlib.ticker import MaxNLocator
 import numpy as np
 import pandas as pd
-from scipy.stats import t as t_distribution
 
-from Figure3 import datasets, topdir
+from Figure3 import analysis_lipid_names, datasets, topdir
 from SI_Class_Heatmap import DATASET_LABELS
-from mean_comparisons import group_means_and_covariance
+from mean_comparisons import welch_mean_test
 
 INPUT_FILE = Path(topdir) / "Combined_Fragment_Assignment_Colored.xlsx"
 OUTPUT_BASENAMES = {"positive": "SI_9", "negative": "SI_8"}
@@ -112,7 +110,7 @@ def recompute_adduct_networks(source, graph_store=None, accepted_only=True):
     canonical = {name.casefold(): name for name in sorted(frame["Ontology"].unique(), reverse=True)}
     frame["Ontology"] = frame["Ontology"].str.casefold().map(canonical)
     frame["Average Mz"] = pd.to_numeric(frame["Average Mz"], errors="coerce")
-    frame["Network Lipid ID"] = frame["Metabolite name"].str.split("|", n=1).str[0].str.strip().str.casefold()
+    frame["Network Lipid ID"] = analysis_lipid_names(frame).str.casefold()
     usable = (frame["Dataset"].notna() & frame["Ontology"].ne("")
               & frame["Polarity"].isin(POLARITY_COLORS) & frame["Adduct type"].ne("")
               & frame["Network Lipid ID"].ne("") & frame["MS/MS spectrum"].ne("")
@@ -230,7 +228,7 @@ def prepare_strength(source, all_ids=True, excluded_only=False, allow_empty=Fals
     frame["Polarity"] = frame["Polarity"].str.casefold()
     canonical = {name.casefold(): name for name in sorted(frame["Ontology"].unique(), reverse=True)}
     frame["Ontology"] = frame["Ontology"].str.casefold().map(canonical)
-    frame["Lipid Name"] = frame["Metabolite name"].str.split("|", n=1).str[0].str.strip()
+    frame["Lipid Name"] = analysis_lipid_names(frame)
     frame["Lipid ID"] = frame["Ontology"].str.casefold() + "|" + frame["Lipid Name"].str.casefold()
     frame["Accepted"] = frame["Overall Match Status"].isin([True, "TRUE", "True", "true", 1, "1"])
     failed = frame["Overall Match Status"].isin([False, "FALSE", "False", "false", 0, "0"])
@@ -258,9 +256,6 @@ def prepare_strength(source, all_ids=True, excluded_only=False, allow_empty=Fals
            "Class Strength": ("Class Strength", "median"),
            "Feature rows": ("Class Strength", "size"), "Accepted rows": ("Accepted", "sum")}
     ).reset_index()
-    for _, point in points.loc[points["Feature rows"].gt(1)].iterrows():
-        print(f"Merged {point['Feature rows']} rows for {point['Lipid Name']} in {point['Dataset']} / "
-              f"{point['Polarity']} / {point['Adduct type']} using median Class Strength {point['Class Strength']}", flush=True)
     points["Normalization population"] = ("Excluded only" if excluded_only else
                                           "Accepted only" if accepted_only else "Accepted + excluded")
     points["Normalization unit"] = "Per-lipid-adduct median strength; maximum within adduct"
@@ -305,52 +300,25 @@ def compare_with_otot(summary):
 
 
 def instrument_statistics(points, reference=None, all_pairs=False, value_column=NORMALIZED):
-    """Lipid-clustered mean contrasts; Holm over all planned comparisons supplied."""
+    """Welch t-tests with Holm adjustment over all planned comparisons supplied."""
     rows = []
     pairs = list(combinations(datasets, 2)) if all_pairs else [("OTOT", d) for d in datasets[1:]]
     difference_column = "Mean difference (dataset - reference)" if all_pairs else "Mean difference (dataset - OT/OT)"
     layout = points if reference is None else reference
     for (lipid_class, polarity), _ in layout.groupby(["Plot Class", "Polarity"], sort=True):
         group = points.loc[points["Plot Class"].eq(lipid_class) & points["Polarity"].eq(polarity)]
-        counts = group.groupby("Dataset").size()
-        instruments = [d for d in datasets if counts.get(d, 0) >= 2]
-        eligible = group.loc[group["Dataset"].isin(instruments)]
-        means, covariance = None, None
-        clusters = eligible["Lipid ID"].nunique()
-        df = clusters - 1
-        if len(instruments) >= 2 and clusters >= 2:
-            means, covariance = group_means_and_covariance(
-                eligible, "Dataset", value_column, instruments, eligible["Lipid ID"])
         for baseline, dataset in pairs:
+            x = group.loc[group["Dataset"].eq(baseline), value_column]
+            y = group.loc[group["Dataset"].eq(dataset), value_column]
             row = {"Plot Class": lipid_class, "Polarity": polarity, "Dataset": dataset,
-                   difference_column: np.nan, "Standard error": np.nan,
-                   "CI95 low": np.nan, "CI95 high": np.nan, "p-value": np.nan,
-                   "Lipid clusters": clusters, "DF": df, "Status": "OK"}
+                   difference_column: y.mean() - x.mean(), "p-value": np.nan,
+                   "t statistic": np.nan, "Denominator df": np.nan,
+                   "Status": "Unavailable: insufficient data or variation"}
             if all_pairs:
                 row["Reference Dataset"] = baseline
-            if counts.get(dataset, 0) == 0 or counts.get(baseline, 0) == 0:
-                row["Status"] = "Unavailable: dataset or reference has no scores"
-            elif dataset not in instruments or baseline not in instruments:
-                row["Status"] = "Unavailable: dataset or reference has fewer than two scores"
-            elif means is None or not np.isfinite(covariance).all():
-                row["Status"] = "Unavailable: covariance could not be estimated"
-            else:
-                i, j = instruments.index(dataset), instruments.index(baseline)
-                difference = float(means[i] - means[j])
-                variance = covariance[i, i] + covariance[j, j] - 2 * covariance[i, j]
-                tolerance = 64 * np.finfo(float).eps * max(
-                    abs(covariance[i, i]), abs(covariance[j, j]), np.finfo(float).tiny)
-                constant = all(np.ptp(group.loc[group["Dataset"].eq(d), value_column]) == 0
-                               for d in [dataset, baseline])
-                row[difference_column] = difference
-                if constant or not np.isfinite(variance) or variance <= tolerance:
-                    row["Status"] = "Unavailable: no independent variation in the contrast"
-                else:
-                    se = float(np.sqrt(variance))
-                    critical = t_distribution.ppf(0.975, df)
-                    row.update({"Standard error": se, "CI95 low": difference - critical * se,
-                                "CI95 high": difference + critical * se,
-                                "p-value": 2 * t_distribution.sf(abs(difference / se), df)})
+            test = welch_mean_test(x, y)
+            if test:
+                row.update(test, Status="Exploratory Welch t-test")
             rows.append(row)
     table = pd.DataFrame(rows)
     pvalues = table["p-value"].to_numpy()
@@ -471,9 +439,7 @@ def plot_strength(points, all_ids=True, statistics=None, excluded_only=False, re
         population = "Excluded only" if excluded_only else "Accepted + excluded" if all_ids else "Accepted only"
         page_label = f" | Page {page + 1}/{page_count}" if page_count > 1 else ""
         fig.suptitle(f"{mode.title()} | {population}{page_label}", fontsize=10)
-        fig.supylabel(ylabel or "Class Strength / Within-Dataset Class-Adduct Maximum", fontsize=10)
-        if statistics is not None:
-            fig.supxlabel("Holm-adjusted p: * <0.05, ** <0.01, *** <0.001", fontsize=8)
+        fig.supylabel(ylabel or "Normalized Similarity Score", fontsize=10)
         key = f"{mode}_Page_{page + 1}" if page_count > 1 else mode
         figures[key] = fig
     return figures
@@ -495,9 +461,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.min_lipids < 2:
         parser.error("--min-lipids must be at least 2")
-
     source = pd.read_csv(args.input) if args.input.suffix.lower() == ".csv" else pd.read_excel(args.input, sheet_name="Sheet1")
-
     source, _ = recompute_adduct_networks(source, accepted_only=not (args.all_ids or args.excluded_only))
     output_root = args.output_dir or args.input.parent / "Final Figures"
     output_root.mkdir(parents=True, exist_ok=True)

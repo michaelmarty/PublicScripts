@@ -17,18 +17,15 @@ Panels separate tail counts because products decrease as chain count increases.
 Single-tail scores are -log10(f_tail). Violins show distributions with black
 median marks; dots are unique lipids with visual-only jitter (seed 42).
 Singleton/constant groups use a horizontal mark instead of a density estimate.
-Compare coverage-group means directly using
-CR1 covariance clustered by unique class/chain composition, G-1 denominator df,
-and two-sided pairwise t contrasts. Each lipid appears once, so clusters are
-singletons (equivalent to HC1). Holm-adjust overall tests across tail-count
-panels and pairwise tests across all panel/coverage pairs (4 and 40 planned
-tests with the default 1-4 tail panels and five datasets). Additional observed
-tail counts extend both families. Missing/singleton strata are unavailable;
+Compare coverage-group means with two-sided Welch t-tests. Each lipid appears
+once. Holm-adjust pairwise tests across all tail-count
+panels and coverage pairs (40 planned tests with the default 1-4 tail panels and
+five datasets). Additional observed tail counts extend this family.
+Missing/singleton strata are unavailable;
 unavailable planned tests count as p=1 in correction. Stars show adjusted
 p < .05/.01/.001/.0001; only significant comparisons receive brackets.
-These are exploratory, conditional tests: shared tails and frequencies estimated
-from these same IDs create between-lipid dependencies that lipid clustering
-does not address. They do not establish independent instrument replication.
+These tests are exploratory because shared tails and frequencies estimated from
+these same IDs create dependencies between lipid scores.
 """
 
 import argparse
@@ -46,7 +43,7 @@ import numpy as np
 import pandas as pd
 from statsmodels.stats.multitest import multipletests
 
-from mean_comparisons import group_means_and_covariance, overall_mean_test, pairwise_mean_test
+from mean_comparisons import welch_mean_test
 from Figure5 import (
     DATASETS, DATASET_LABELS, TOPDIR, frequency_summary, prepare_lipids,
     tail_composition_table,
@@ -113,54 +110,37 @@ def lipid_product_statistics(scored, datasets):
     if eligible.duplicated(["Ontology", "Species"]).any():
         raise ValueError("Product statistics require one observation per unique lipid")
     tail_counts = sorted({1, 2, 3, 4} | set(eligible["Tail count"]))
-    overall, pairwise, summary = [], [], []
+    pairwise, summary = [], []
     for count in tail_counts:
         group = eligible.loc[eligible["Tail count"].eq(count)]
-        sizes = group.groupby("Dataset Coverage").size()
-        levels = sorted(sizes.index)
-        n = len(group)
-        result = {"Tail count": count, "Lipids": n,
-                  "F statistic": np.nan, "Numerator df": np.nan, "Denominator df": n - 1,
-                  "p-value": np.nan, "Status": "Unavailable: insufficient data or singular covariance"}
-        means = covariance = None
-        if len(levels) > 1 and all(sizes[level] >= 2 for level in levels) and group[PRODUCT_SCORE].nunique() > 1:
-            means, covariance = group_means_and_covariance(
-                group, "Dataset Coverage", PRODUCT_SCORE, levels, np.arange(n))
-            test = overall_mean_test(means, covariance, n - 1)
-            if test:
-                result.update(test, Status="Exploratory clustered mean test")
-        overall.append(result)
         for coverage in range(1, len(datasets) + 1):
             values = group.loc[group["Dataset Coverage"].eq(coverage), PRODUCT_SCORE]
             summary.append({"Tail count": count, "Dataset Coverage": coverage, "Lipids": len(values),
                             "Mean rarity": values.mean(), "Median rarity": values.median(),
                             "Q1": values.quantile(.25), "Q3": values.quantile(.75)})
         for left, right in combinations(range(1, len(datasets) + 1), 2):
+            x = group.loc[group["Dataset Coverage"].eq(left), PRODUCT_SCORE]
+            y = group.loc[group["Dataset Coverage"].eq(right), PRODUCT_SCORE]
             comparison = {"Tail count": count, "Coverage A": left, "Coverage B": right,
-                          "Lipids A": int(sizes.get(left, 0)), "Lipids B": int(sizes.get(right, 0)),
-                          "Mean difference (B - A)": np.nan, "p-value": np.nan,
-                          "Status": "Unavailable: insufficient data or singular covariance"}
-            if means is not None and left in levels and right in levels:
-                test = pairwise_mean_test(means, covariance, levels.index(left), levels.index(right),
-                                          n - 1, "Mean difference (B - A)")
-                if test:
-                    comparison.update({"Mean difference (B - A)": test["Mean difference (B - A)"],
-                                       "p-value": test["p-value"],
-                                       "Status": "Exploratory clustered mean contrast"})
+                          "Lipids A": len(x), "Lipids B": len(y),
+                          "Mean difference (B - A)": y.mean() - x.mean(), "p-value": np.nan,
+                          "Status": "Unavailable: insufficient data or variation"}
+            test = welch_mean_test(x, y)
+            if test:
+                comparison.update({"p-value": test["p-value"], "Status": "Exploratory Welch t-test"})
             pairwise.append(comparison)
-    overall, pairwise = pd.DataFrame(overall), pd.DataFrame(pairwise)
-    for table in [overall, pairwise]:
-        available = np.isfinite(table["p-value"])
-        adjusted = multipletests(table["p-value"].fillna(1), method="holm")[1]
-        table["Holm-adjusted p-value"] = np.where(available, adjusted, np.nan)
+    pairwise = pd.DataFrame(pairwise)
+    available = np.isfinite(pairwise["p-value"])
+    adjusted = multipletests(pairwise["p-value"].fillna(1), method="holm")[1]
+    pairwise["Holm-adjusted p-value"] = np.where(available, adjusted, np.nan)
     pairwise["Significance"] = pairwise["Holm-adjusted p-value"].map(product_significance)
-    return overall, pairwise, pd.DataFrame(summary)
+    return pairwise, pd.DataFrame(summary)
 
 
-def plot_lipid_products(scored, datasets, statistics, pairwise):
+def plot_lipid_products(scored, datasets, pairwise):
     """Violin panels by tail count, matching the normalized-intensity format."""
     eligible = scored.loc[scored["Score exclusion reason"].eq("")]
-    tail_counts = statistics["Tail count"].tolist()
+    tail_counts = pairwise["Tail count"].drop_duplicates().tolist()
     significant = pairwise.loc[pairwise["Significance"].ne("")]
     bracket_rows = max(1, int(significant.groupby("Tail count").size().max())) if len(significant) else 1
     rows = (len(tail_counts) + 1) // 2
@@ -194,12 +174,8 @@ def plot_lipid_products(scored, datasets, statistics, pairwise):
                        s=5, color="#347FA8", alpha=.35, linewidths=0, zorder=3)
             ax.text(coverage, .96, f"n={len(values)}", ha="center", va="center", fontsize=7,
                     transform=ax.get_xaxis_transform())
-        result = statistics.loc[statistics["Tail count"].eq(count)].iloc[0]
-        p = result["Holm-adjusted p-value"]
-        p_text = f"p\u2090={p:.2g}" if np.isfinite(p) else "p\u2090=N/A"
         ax.set_title(f"{chr(65 + index)}  {count} Tail{'s' if count != 1 else ''}",
                              loc="left", fontweight="bold")
-        ax.set_title(p_text, loc="right", fontsize=7)
         pairs = significant.loc[significant["Tail count"].eq(count)].copy()
         pairs["Span"] = pairs["Coverage B"] - pairs["Coverage A"]
         for row, (_, pair) in enumerate(pairs.sort_values(["Span", "Coverage A"]).iterrows()):
@@ -293,14 +269,13 @@ def main(argv=None):
     for extension in ["png", "pdf"]:
         overview.savefig(output / f"SI_10.{extension}", dpi=600)
     scored, frequencies = lipid_product_tables(lipids, occurrences, datasets)
-    product_statistics, product_pairwise, product_summary = lipid_product_statistics(scored, datasets)
-    product_fig = plot_lipid_products(scored, datasets, product_statistics, product_pairwise)
+    product_pairwise, _ = lipid_product_statistics(scored, datasets)
+    product_fig = plot_lipid_products(scored, datasets, product_pairwise)
     for extension in ["png", "pdf"]:
         product_fig.savefig(output / f"SI_11.{extension}", dpi=600)
     print("Tail-product score accounting:")
     print(scored["Score exclusion reason"].replace("", "Scored lipid composition").value_counts().to_string())
-    print(product_statistics.to_string(index=False))
-    print("Tail-product mean tests are exploratory; stars are Holm-adjusted. Black marks are medians.")
+    print("Tail-product Welch t-tests are exploratory. Stars are Holm-adjusted. Black marks are medians.")
     print(f"Saved comparison to {output}")
     if args.no_show:
         plt.close(overview)

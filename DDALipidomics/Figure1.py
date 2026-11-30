@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 from matplotlib.ticker import PercentFormatter, StrMethodFormatter
 
+from Figure3 import analysis_lipid_names
+
 
 plt.rcParams.update(
     {
@@ -55,13 +57,7 @@ for plot_df in [confirmed_df, rejected_df]:
             .str.replace("\u00a0", " ", regex=False)
             .str.strip()
         )
-    plot_df["Lipid Match Key"] = (
-        plot_df["Metabolite name"]
-        .astype(str)
-        .str.split("|", n=1)
-        .str[0]
-        .str.strip()
-    )
+    plot_df["Lipid Match Key"] = analysis_lipid_names(plot_df)
 
 true_values = [True, "TRUE", "True", "true", 1, "1"]
 confirmed_df = confirmed_df[
