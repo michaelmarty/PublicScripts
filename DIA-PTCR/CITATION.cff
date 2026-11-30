@@ -1,0 +1,59 @@
+cff-version: 1.2.0
+message: "If you use these scripts, please cite the paper below."
+title: "PublicScripts: DIA-PTCR"
+type: software
+authors:
+  - family-names: Marty
+    given-names: Michael T.
+repository-code: "https://github.com/michaelmarty/PublicScripts"
+preferred-citation:
+  type: article
+  authors:
+    - family-names: Schachner
+      given-names: Luis F.
+    - family-names: Mullen
+      given-names: Christopher
+    - family-names: Phung
+      given-names: Wilson
+    - family-names: Hinkle
+      given-names: Joshua D.
+    - family-names: Beardsley
+      given-names: Michelle Irwin
+    - family-names: Bentley
+      given-names: Tracy
+    - family-names: Day
+      given-names: Peter
+    - family-names: Tsai
+      given-names: Christina
+    - family-names: Sukumaran
+      given-names: Siddharth
+    - family-names: Baginski
+      given-names: Tomasz
+    - family-names: DiCara
+      given-names: Danielle
+    - family-names: Agard
+      given-names: Nicholas J.
+    - family-names: Masureel
+      given-names: Matthieu
+    - family-names: Gober
+      given-names: Joshua
+    - family-names: ElSohly
+      given-names: Adel M.
+    - family-names: Melani
+      given-names: Rafael
+    - family-names: Syka
+      given-names: John E. P.
+    - family-names: Huguet
+      given-names: Romain
+    - family-names: Marty
+      given-names: Michael T.
+    - family-names: Sandoval
+      given-names: Wendy
+  title: "Exposing the molecular heterogeneity of glycosylated biotherapeutics"
+  journal: Nature Communications
+  year: 2024
+  month: 4
+  volume: 15
+  start: 3259
+  doi: 10.1038/s41467-024-47693-8
+  url: "https://doi.org/10.1038/s41467-024-47693-8"

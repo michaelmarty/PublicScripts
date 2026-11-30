@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use these scripts, please cite the paper below."
+title: "PublicScripts: MutantCycleAnalysis"
+type: software
+authors:
+  - family-names: Marty
+    given-names: Michael T.
+repository-code: "https://github.com/michaelmarty/PublicScripts"
+preferred-citation:
+  type: article
+  authors:
+    - family-names: Jayasekera
+      given-names: Hiruni S.
+    - family-names: Mohona
+      given-names: Farhana Afrin
+    - family-names: Ewbank
+      given-names: Megan
+    - family-names: Marty
+      given-names: Michael T.
+  title: "Simultaneous Native Mass Spectrometry Analysis of Single and Double Mutants To Probe Lipid Binding to Membrane Proteins"
+  journal: Analytical Chemistry
+  year: 2024
+  month: 6
+  volume: 96
+  issue: 25
+  start: 10426
+  end: 10433
+  doi: 10.1021/acs.analchem.4c01704
+  url: "https://doi.org/10.1021/acs.analchem.4c01704"

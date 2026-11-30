@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use these scripts, please cite the paper below."
+title: "PublicScripts: ArtifactSuppression"
+type: software
+authors:
+  - family-names: Marty
+    given-names: Michael T.
+repository-code: "https://github.com/michaelmarty/PublicScripts"
+preferred-citation:
+  type: article
+  authors:
+    - family-names: Marty
+      given-names: Michael T.
+  title: "Revisiting Artifact Suppression in Electrospray Ionization Deconvolution"
+  journal: Journal of the American Society for Mass Spectrometry
+  year: 2026
+  doi: 10.1021/jasms.6c00407
+  url: "https://doi.org/10.1021/jasms.6c00407"

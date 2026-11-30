@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use these scripts, please cite the paper below."
+title: "PublicScripts: FPOP"
+type: software
+authors:
+  - family-names: Marty
+    given-names: Michael T.
+repository-code: "https://github.com/michaelmarty/PublicScripts"
+preferred-citation:
+  type: article
+  authors:
+    - family-names: Reid
+      given-names: Deseree J.
+    - family-names: Dash
+      given-names: Tapasyatanu
+    - family-names: Wang
+      given-names: Zhihan
+    - family-names: Aspinwall
+      given-names: Craig A.
+    - family-names: Marty
+      given-names: Michael T.
+  title: "Investigating Daptomycin–Membrane Interactions Using Native MS and Fast Photochemical Oxidation of Peptides in Nanodiscs"
+  journal: Analytical Chemistry
+  year: 2023
+  month: 3
+  volume: 95
+  issue: 11
+  start: 4984
+  end: 4991
+  doi: 10.1021/acs.analchem.2c05222
+  url: "https://doi.org/10.1021/acs.analchem.2c05222"

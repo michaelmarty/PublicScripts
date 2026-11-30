@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use these scripts, please cite the paper below."
+title: "PublicScripts: Multiplexing"
+type: software
+authors:
+  - family-names: Marty
+    given-names: Michael T.
+repository-code: "https://github.com/michaelmarty/PublicScripts"
+preferred-citation:
+  type: article
+  authors:
+    - family-names: Sanders
+      given-names: James D.
+    - family-names: Owen
+      given-names: October N.
+    - family-names: Tran
+      given-names: Brian H.
+    - family-names: Mosqueira
+      given-names: Jeffrey L.
+    - family-names: Marty
+      given-names: Michael T.
+  title: "Coupling Online Size Exclusion Chromatography with Charge Detection-Mass Spectrometry Using Hadamard Transform Multiplexing"
+  journal: Analytical Chemistry
+  year: 2024
+  month: 10
+  volume: 96
+  issue: 42
+  start: 16743
+  end: 16749
+  doi: 10.1021/acs.analchem.4c03248
+  url: "https://doi.org/10.1021/acs.analchem.4c03248"
